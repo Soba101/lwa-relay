@@ -1,0 +1,28 @@
+name: lane2-probe
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: invidious + piped probe
+        run: |
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36"
+          for inst in https://invidious.nerdvpn.de https://yewtu.be https://inv.nadeko.net https://invidious.f5.si https://iv.duti.dev https://invidious.privacyredirect.com; do
+            echo "== $inst =="
+            curl -s --max-time 25 "$inst/api/v1/videos/c-HulDP6P0s" -A "$UA" | head -c 220; echo
+          done
+          echo "== piped =="
+          for p in https://pipedapi.kavin.rocks https://pipedapi.reallyaweso.me; do
+            echo "-- $p --"
+            curl -s --max-time 20 "$p/streams/c-HulDP6P0s" -A "$UA" | head -c 220; echo
+          done
+      - name: bilibili quality probe
+        run: |
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36"
+          curl -s --max-time 25 "https://api.bilibili.com/x/web-interface/view?bvid=BV1TGx56QEPi" -H "Referer: https://www.bilibili.com/" -A "$UA" > bv.json
+          head -c 150 bv.json; echo
+          python3 -c "import json; d=json.load(open('bv.json')); data=d.get('data') or {}; print('code',d.get('code'),'cid',data.get('cid'),'dur',data.get('duration')); [print(' P',p.get('page'),str(p.get('part'))[:40],p.get('duration')) for p in (data.get('pages') or [])[:8]]" 2>&1 | head -10
+          CID=$(python3 -c "import json;print((json.load(open('bv.json')).get('data') or {}).get('cid',''))" 2>/dev/null)
+          if [ -n "$CID" ]; then
+            curl -s --max-time 25 "https://api.bilibili.com/x/player/playurl?bvid=BV1TGx56QEPi&cid=$CID&fnval=4096&qn=127" -H "Referer: https://www.bilibili.com/" -A "$UA" | python3 -c "import json,sys; d=json.load(sys.stdin); data=d.get('data') or {}; print('playurl code',d.get('code'),str(d.get('message'))[:50]); print('accept_quality',data.get('accept_quality')); print('quality',data.get('quality'))" 2>&1 | head -5
+          fi
